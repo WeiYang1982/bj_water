@@ -385,7 +385,7 @@ class BJWater:
             # 重置账期数据，避免多次刷新时累积
             self.bill_cycle = {}
             self.info["cycle"] = {}
-            bill_list = sorted(result["data"]["months"], reverse=True)[:6]  # 倒序排列后取最近6个账单周期
+            bill_list = sorted(result["data"]["months"], reverse=True)  # 倒序排列，取全部账单周期
             for bill in bill_list:
                 cycle_date = datetime.strptime(bill, "%Y年%m月").date().strftime("%Y-%m")
                 self.bill_cycle[cycle_date] = bill
@@ -510,6 +510,32 @@ class BJWater:
         )
         return self.info
 
+    def _build_lists(self):
+        """从 cycle 数据构建 monthlist/yearlist（兼容 electricity-info-card 格式）。"""
+        monthlist = []
+        year_data: dict[str, dict] = {}
+
+        for cycle_date in sorted(self.bill_cycle, reverse=True):
+            cycle_info = self.info["cycle"].get(cycle_date, {})
+            fee = cycle_info.get("fee", {})
+            meter = cycle_info.get("meter", {})
+
+            month_entry = {
+                "month": cycle_date,
+                "monthWaterNum": meter.get("usage", 0) or 0,
+                "monthWaterCost": fee.get("amount", 0) or 0,
+            }
+            monthlist.append(month_entry)
+
+            year = cycle_date[:4]
+            if year not in year_data:
+                year_data[year] = {"year": year, "yearWaterNum": 0, "yearWaterCost": 0}
+            year_data[year]["yearWaterNum"] += month_entry["monthWaterNum"]
+            year_data[year]["yearWaterCost"] += month_entry["monthWaterCost"]
+
+        yearlist = sorted(year_data.values(), key=lambda x: x["year"], reverse=True)
+        return monthlist, yearlist
+
     async def fetch_data(self):
         # 首先验证用户信息，确认认证有效
         # 如果此步失败会抛出异常，后续逻辑不会执行，避免无意义的 API 调用
@@ -534,6 +560,11 @@ class BJWater:
             for cycle_date, cycle_data in self.info["cycle"].items()
             if cycle_date.startswith(current_year)
         )
+        # 构建 electricity-info-card 需要的 monthlist/yearlist（字段对齐文档步骤4）
+        monthlist, yearlist = self._build_lists()
+        self.info["monthlist"] = monthlist
+        self.info["yearlist"] = yearlist
+        self.info["daylist"] = []  # 公开 API 不提供日用水数据
         return self.info
 
     async def reset_token_timestamp(self, entry, hass):

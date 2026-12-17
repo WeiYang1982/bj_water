@@ -55,7 +55,7 @@
 
 使用[HACS](https://hacs.xyz/)或[手动下载安装](https://github.com/WeiYang1982/bj_water/releases)
 
-**注意：本集成需求`Home Assistant`最低版本为`2026.8`**
+**注意：本集成需求`Home Assistant`最低版本为`2026.7`**
 
 ### 配置
 1. 在「设置 - 设备与服务 - 添加集成」中搜索「北京水费」
@@ -87,6 +87,8 @@ UPDATE_INTERVAL = timedelta(days=1)
  - **第一阶梯总用量**  sensor.xxx_total_usage
  - **第一阶梯剩余**   sensor.xxx_first_step_left
  - **第二阶梯剩余**  sensor.xxx_second_step_left
+ - **水费信息（聚合）**  sensor.xxx_info
+     - 额外属性: `monthlist`（月度用水量/水费）、`yearlist`（年度用水量/水费）、`daylist`，供 electricity-info-card 能源精灵卡片使用
  - **历史账单周期费用**   sensor.xxx_2023_02_01_fee
      - 额外属性: 缴费状态、缴费日期、总水费、水资源费、污水处理费、水费
  - **历史账单周期用量**   sensor.xxx_2023_02_01_usage

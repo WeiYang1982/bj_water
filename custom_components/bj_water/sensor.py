@@ -124,6 +124,10 @@ async def async_setup_entry(
                 sensors_list.append(
                     BJWaterLatestUsageSensor(coordinator, user_code, value)
                 )
+                # 4. 注册聚合信息实体（monthlist/yearlist，供能源精灵卡片使用）
+                sensors_list.append(
+                    BJWaterInfoSensor(coordinator, user_code)
+                )
 
     # 注册 Token 有效期传感器
     from . import TokenValiditySensor
@@ -367,6 +371,47 @@ class BJWaterLatestUsageSensor(BJWaterBaseSensor, SensorEntity):
             "volume",
             _cycle_series(self._get_cycle_data(), "usage"),
         )
+
+
+class BJWaterInfoSensor(BJWaterBaseSensor, SensorEntity):
+    """【聚合】水费月度/年度信息实体（供 electricity-info-card 能源精灵卡片使用）。"""
+
+    def __init__(self, coordinator, user_code):
+        """Initialize the sensor."""
+        super().__init__(coordinator, user_code)
+        self._attr_unique_id = f"{DOMAIN}.{user_code}_info"
+        self._attr_name = "水费信息"
+        self._attr_icon = "mdi:water"
+        self._attr_native_unit_of_measurement = "CNY"
+        self._attr_device_class = SensorDeviceClass.MONETARY
+
+    @property
+    def state(self) -> object:
+        """返回最新一期水费金额（卡片余额处显示）。"""
+        if not self.coordinator.data:
+            return None
+        monthlist = self.coordinator.data.get("monthlist") or []
+        if monthlist:
+            return monthlist[0].get("monthWaterCost")
+        return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """暴露 monthlist/yearlist 等聚合数据。"""
+        data = self.coordinator.data or {}
+        return {
+            "user_code": data.get("user_code", ""),
+            "monthlist": data.get("monthlist", []),
+            "yearlist": data.get("yearlist", []),
+            "daylist": data.get("daylist", []),
+            "total_usage": data.get("total_usage"),
+            "first_step_left": data.get("first_step_left"),
+            "second_step_left": data.get("second_step_left"),
+            "first_step_price": data.get("first_step_price"),
+            "wastwater_treatment_price": data.get("wastwater_treatment_price"),
+            "water_tax": data.get("water_tax"),
+            "total_cost": data.get("total_cost"),
+        }
 
 
 def _cycle_series(cycle_data: dict, field: str) -> list[tuple[datetime, float]]:
